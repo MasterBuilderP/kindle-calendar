@@ -1,6 +1,6 @@
 # kindle-calendar
 
-A small project to turn an old kindle into a live-calendar.
+A small project to turn an old kindle PW3 into a live-calendar.
 Requires rooted kindle device.
 Uses Gnome/Evolution calendar integration to fetch events from all added calendars.
 

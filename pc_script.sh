@@ -14,7 +14,7 @@ UPDATE_INTERVAL="10m"
 HASH=""
 TMP_DIR="$(mktemp -d)"
 CTRL_PATH="$TMP_DIR/kindle_socket"
-SSH_OPTIONS="-o StrictHostKeyChecking=no -o ControlPath=$CTRL_PATH -o ControlMaster=no -o UserKnownHostsFile=/dev/null"
+SSH_OPTIONS="-o StrictHostKeyChecking=no -o ControlPath=$CTRL_PATH -o ControlMaster=no -o PasswordAuthentication=no -o UserKnownHostsFile=/dev/null"
 
 cleanup() {
   echo "Cleaning up..."

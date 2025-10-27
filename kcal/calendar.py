@@ -1,7 +1,18 @@
-from .cache import cache
-from .cal_sources.evolution import get_events as get_events_evolution
+import importlib
+import pkgutil
 
-sources = [get_events_evolution]
+from . import cal_sources
+from .cache import cache
+
+sources = []
+for module_info in pkgutil.iter_modules(
+    cal_sources.__path__, cal_sources.__name__ + "."
+):
+    try:
+        module = importlib.import_module(module_info.name)
+        sources.append(module.get_events)
+    except (ImportError, AttributeError) as e:
+        print(f"Source {module_info.name.split('.')[-1]} could not be loaded: {e}")
 
 
 def main():
