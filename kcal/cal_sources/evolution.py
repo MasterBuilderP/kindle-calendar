@@ -20,7 +20,7 @@ TZ_ALIASES = {
 }
 
 
-def to_dt(ecal_comp_dt):
+def to_dt_and_tz(ecal_comp_dt):
     if not ecal_comp_dt:
         return None
     v = ecal_comp_dt.get_value()
@@ -31,13 +31,11 @@ def to_dt(ecal_comp_dt):
             vtz = zoneinfo.ZoneInfo(vtz)
         except ValueError:
             vtz = None
-    utc_dt = datetime.fromtimestamp(v.as_timet(), timezone.utc)
     # If no TZ info is present, assume its local timezone
     if vtz is None:
-        tz_dt = utc_dt.replace(tzinfo=datetime.now().astimezone().tzinfo).astimezone()
-    else:
-        tz_dt = utc_dt.replace(tzinfo=vtz).astimezone()
-    return tz_dt
+        vtz = datetime.now().astimezone().tzinfo
+    utc_dt = datetime.fromtimestamp(v.as_timet(), timezone.utc)
+    return utc_dt, vtz
 
 
 def comp_summary(ecal_comp):
@@ -51,19 +49,19 @@ def comp_location(ecal_comp):
     return loc.get_value() if hasattr(loc, "get_value") else (loc or "")
 
 
-def next_occurrences(rrule_text, dtstart, after, before):
-    if dtstart.tzinfo is None:
-        raise ValueError("dtstart must be timezone-aware")
-
+def next_occurrences(rrule_text, dtstart, timezone, after, before):
     rs = rruleset()
     # Parse RRULE; rrulestr understands WKST, BYDAY, UNTIL, COUNT, etc.
     rs.rrule(rrulestr(rrule_text, dtstart=dtstart))
 
     out = []
-    cur = rs.after(after, inc=True)
+    # rrules do not account for daylight savings time, so we do the rrule on UTC time and then assign timezone
+    cur_utc = rs.after(after, inc=True)
+    cur = cur_utc.replace(tzinfo=timezone) if cur_utc else None
     while cur and cur < before:
         out.append(cur)
-        cur = rs.after(cur)
+        cur_utc = rs.after(cur_utc)
+        cur = cur_utc.replace(tzinfo=timezone) if cur_utc else None
     return out
 
 
@@ -102,13 +100,13 @@ def get_events():
             _, comps = comps
 
         for comp in comps or []:
-            e_start = to_dt(comp.get_dtstart())
-            e_end = to_dt(comp.get_dtend())
+            e_start, tz_start = to_dt_and_tz(comp.get_dtstart())
+            e_end, tz_end = to_dt_and_tz(comp.get_dtend())
             if comp.has_recurrences():
                 for rule in comp.get_rrules():
                     occ_zip = zip(
-                        next_occurrences(rule.to_string(), e_start, now, end),
-                        next_occurrences(rule.to_string(), e_end, now, end),
+                        next_occurrences(rule.to_string(), e_start, tz_start, now, end),
+                        next_occurrences(rule.to_string(), e_end, tz_end, now, end),
                     )
                     for occ_start, occ_end in occ_zip:
                         if occ_start is None or not (
@@ -123,6 +121,8 @@ def get_events():
                             "end_dt": occ_end,
                         }
 
+            e_start = e_start.replace(tzinfo=tz_start)
+            e_end = e_end.replace(tzinfo=tz_end)
             if e_start is None or not (now <= e_end and e_start <= end):
                 continue
             upcoming[comp.get_uid()] = {
